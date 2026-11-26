@@ -4,6 +4,60 @@ Version scheme: `<upstream pdf_oxide version>.<pdf_dioxide build>`
 (`.claude/rules/versioning.md`). Every fourth-segment bump gets an entry here;
 breaking changes to the wrapper or the Ext surface are called out explicitly.
 
+## 0.3.78.3.fix20261126
+
+**Exception build (patched upstream), prerelease.** A slowdown of pdf_oxide
+0.3.78 on PDFs whose page dictionaries are large and share one object stream
+(CAD exports with several hundred viewports per page) is fixed in the build
+tree. No API change and no change in any result: only the time differs. Parity
+baseline is unchanged (pdf_oxide **0.3.78**, tag `ad49c4cb`). Everything in
+0.3.78.2.fix20261118 is still in.
+
+### What changes for callers
+
+Measured on a 278-page CAD export (120 MB) and on synthetic files with 660
+viewports per page:
+
+| | before (0.3.78.2.fix20261118) | now |
+|---|---|---|
+| `page_rotation`, 278-page export | about 27 s **per call** | 1.7 s for all 278 pages |
+| first `extract_text`, 278-page export | 129 s | 4.1 s |
+| first `extract_text`, synthetic 70 pages / 150 pages | 55 s / about 10 min | 2.8 s / 3.4 s |
+
+- Everything that reads a page property through the editor (`page_rotation`,
+  page boxes) and everything that loads page dictionaries gets faster on such
+  files. Text, rotations and all other results are identical: checked page by
+  page on the export and on the test PDFs.
+- Other PDFs take the same code path as before, except that the editor now
+  lists a document's pages once instead of once per call.
+- The first `extract_text` of a document still grows with the page count up to
+  64 pages (2 s at 60 such pages). That part is upstream's
+  https://github.com/yfedoseev/pdf_oxide/issues/2697 and is not touched here.
+
+### Exception build — expires at the next sync
+
+- Fork branch (own fork `metheglin/pdf_oxide`): `pdf_dioxide/ad49c4cb-fixtrailer`
+  at `010144fc`: the tree of 0.3.78.2.fix20261118 (`0c09e786`) + one commit
+  (`5295dbb4`) + a version-metadata commit. Crate version
+  `0.3.78+fixtrailer.fix20261126`, visible as `PdfDioxide::UPSTREAM_VERSION`.
+- Patches and their upstream issues:
+
+  | patch | file | upstream |
+  |---|---|---|
+  | an object stream that decodes to more than 1 MiB is kept decoded (up to 64 MB of them) and only the member asked for is parsed | `src/objstm.rs` (`DecodedObjectStream`), `src/document.rs` (`load_compressed_object`) | https://github.com/yfedoseev/pdf_oxide/issues/2704 (fixed on the unreleased 0.3.79 branch) |
+  | `DocumentEditor` walks the source page tree once and keeps the page list | `src/editor/document_editor.rs` (`get_page_refs`) | not yet filed |
+
+- Deviations from `.claude/rules/versioning.md`:
+  - **Not opt-in.** A performance fix with identical results has no mode worth
+    keeping off.
+  - **One branch, several patches**, stacked on the 0.3.78.2.fix20261118 tree.
+- Memory: up to 64 MB of decoded object streams may be held per open document,
+  in addition to the existing 64 MB object cache. Only documents with an object
+  stream over 1 MiB use any of it.
+- Pinning: `gem "pdf_dioxide", "0.3.78.3.fix20261126"`.
+- Expiry: at the sync to pdf_oxide 0.3.79 the first patch is expected to be
+  redundant; check the second against upstream before re-declaring it.
+
 ## 0.3.78.2.fix20261118
 
 **Exception build (patched upstream), prerelease.** Non-embedded Japanese
