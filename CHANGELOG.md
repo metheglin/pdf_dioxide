@@ -4,6 +4,60 @@ Version scheme: `<upstream pdf_oxide version>.<pdf_dioxide build>`
 (`.claude/rules/versioning.md`). Every fourth-segment bump gets an entry here;
 breaking changes to the wrapper or the Ext surface are called out explicitly.
 
+## 0.3.78.4.fix20261128
+
+**Exception build (patched upstream), prerelease.** pdf_oxide 0.3.78 keeps the
+decoded images of every Form XObject it has seen for as long as the document
+is open, with no limit on their size; on a scanned PDF that is tens of
+gigabytes. The build tree now limits that cache to 64 MiB. No API change and
+no change in any result. Parity baseline is unchanged (pdf_oxide **0.3.78**,
+tag `ad49c4cb`). Everything in 0.3.78.3.fix20261126 is still in.
+
+### What changes for callers
+
+Measured on a 569-page scanned PDF (385 MB, 41,332 images, nearly all inside
+Form XObjects), calling `extract_images` on every page of one open document.
+Memory is the process's physical footprint on macOS (`vmmap --summary`), not
+RSS: RSS leaves out compressed memory and showed only 4.8 GB for the "before"
+run.
+
+| | before (0.3.78.3.fix20261126) | now |
+|---|---|---|
+| peak memory | 60.2 GB | 1.0 GB |
+| memory after the last page | 15.7 GB | 0.9 GB |
+| time for all pages | 31.2 s | 13.6 s |
+
+- Of the 1.0 GB, 0.75 GB is there right after `open`: the document keeps the
+  whole file in memory (upstream's
+  https://github.com/yfedoseev/pdf_oxide/issues/2657, not touched here).
+- `extract_images` returns the same list as before: identical on all 569
+  pages of that file and on 51 other PDFs.
+- `extract_images` still decodes the pixels of the page it is asked for (up
+  to a few hundred MB on the heaviest pages), and frees them when it returns.
+  It only stopped keeping them. Reading image metadata without decoding is a
+  separate change.
+- A Form XObject whose images decode to more than 64 MiB is decoded again
+  each time a page paints it. Smaller ones are reused from the cache as
+  before.
+
+### Exception build — expires at the next sync
+
+- Fork branch (own fork `metheglin/pdf_oxide`): `pdf_dioxide/ad49c4cb-fixtrailer`
+  at `78f726f0`: the tree of 0.3.78.3.fix20261126 (`010144fc`) + one commit
+  (`3cf9724d`) + a version-metadata commit. Crate version
+  `0.3.78+fixtrailer.fix20261128`, visible as `PdfDioxide::UPSTREAM_VERSION`.
+- Patch and its upstream issue:
+
+  | patch | file | upstream |
+  |---|---|---|
+  | the per-form image cache is bounded by the size of the image data it holds (64 MiB, least recently used evicted first), not only by 1,024 entries; a list over the budget is neither kept nor copied | `src/document.rs` (`FormImagesCache`) | https://github.com/yfedoseev/pdf_oxide/issues/2658 (fixed on the unreleased 0.3.79 branch, same budget) |
+
+- Deviations from `.claude/rules/versioning.md`: **not opt-in** (a memory fix
+  with identical results has no mode worth keeping off), and **one branch,
+  several patches**, as in the earlier exception builds.
+- Pinning: `gem "pdf_dioxide", "0.3.78.4.fix20261128"`.
+- Expiry: redundant at the sync to pdf_oxide 0.3.79.
+
 ## 0.3.78.3.fix20261126
 
 **Exception build (patched upstream), prerelease.** A slowdown of pdf_oxide

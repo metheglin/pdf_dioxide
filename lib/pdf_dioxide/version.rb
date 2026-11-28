@@ -9,12 +9,12 @@ module PdfDioxide
   # A trailing ".fixNNNN" segment marks an exception build (patched upstream):
   # RubyGems treats it as a prerelease, so it sorts below the plain build
   # number and Bundler never selects it unless it is pinned explicitly.
-  VERSION = "0.3.78.3.fix20261126"
+  VERSION = "0.3.78.4.fix20261128"
 
   # The python.rs baseline the parity surface was ported from (the v0.3.78
   # tag). The build tree carries local patches on top, which UPSTREAM_VERSION
-  # reports as "0.3.78+fixtrailer.fix20261126" (see CHANGELOG
-  # 0.3.78.3.fix20261126).
+  # reports as "0.3.78+fixtrailer.fix20261128" (see CHANGELOG
+  # 0.3.78.4.fix20261128).
   PARITY = { version: "0.3.78", commit: "ad49c4cb3638dc950a29350ef882161372fde473" }.freeze
 
   # Cargo features the extension is built with (mirror of
